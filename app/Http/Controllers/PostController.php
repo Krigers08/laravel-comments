@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Post;
+use App\Models\Comment;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
@@ -21,7 +22,7 @@ class PostController extends Controller implements HasMiddleware
      */
     public function index()
     {
-        return Post()->all();
+        return Post::all();
     }
 
     /**
@@ -31,9 +32,10 @@ class PostController extends Controller implements HasMiddleware
     {
         $fields = $request->validate([
             'title' => 'required|max:255',
-            'body' => 'required',
-            'password' => 'required'
+            'body' => 'required'
         ]);
+
+        $fields['user_id'] = auth()->id();
 
         $post = Post::create($fields);
 
@@ -62,6 +64,19 @@ class PostController extends Controller implements HasMiddleware
         $post->update($fields);
 
         return $post;
+    }
+
+    public function comment(Request $request, Post $post) {
+        $fields = $request->validate([
+            'content' => 'required|max:255'
+        ]);
+
+        $comment = $post->comments()->create([
+            'content' => $fields['content'],
+            'user_id' => auth()->id()
+        ]);
+
+        return $comment;
     }
 
     /**
