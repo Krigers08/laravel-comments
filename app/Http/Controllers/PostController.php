@@ -22,7 +22,14 @@ class PostController extends Controller implements HasMiddleware
      */
     public function index()
     {
-        return Post::all();
+        if (auth()->guest()) {
+            return Post::where('status_id', 1)->get();
+        }
+
+        $userId = auth()->id();
+        return Post::where('status_id', 1)
+            ->orWhere('user_id', $userId)
+            ->get();
     }
 
     /**
@@ -30,12 +37,16 @@ class PostController extends Controller implements HasMiddleware
      */
     public function store(Request $request)
     {
+        Gate::authorize('create', Post::class);
+
         $fields = $request->validate([
             'title' => 'required|max:255',
-            'body' => 'required'
+            'body' => 'required',
+            'status_id' => 'sometimes|exists:post_statuses,id'
         ]);
 
-        $fields['user_id'] = auth()->id();
+        $fields['user_id'] = $request->user()->id;
+        $fields['status_id'] = $fields['status_id'] ?? 1;
 
         $post = Post::create($fields);
 
@@ -47,7 +58,9 @@ class PostController extends Controller implements HasMiddleware
      */
     public function show(Post $post)
     {
-        return $post;
+        Gate::authorize('view', $post);
+
+        return $post->load(['user', 'status', 'comments.user', 'post_status']);
     }
 
     /**
@@ -55,10 +68,12 @@ class PostController extends Controller implements HasMiddleware
      */
     public function update(Request $request, Post $post)
     {
-        Gate::authorize('modify', $post);
+        Gate::authorize('update', $post);
+
         $fields = $request->validate([
-            'title' => 'required|max:255',
-            'body' => 'required'
+            'title' => 'sometimes|required|max:255',
+            'body' => 'sometimes|required',
+            'status_id' => 'sometimes|exists:post_statuses,id'
         ]);
 
         $post->update($fields);
@@ -66,25 +81,13 @@ class PostController extends Controller implements HasMiddleware
         return $post;
     }
 
-    public function comment(Request $request, Post $post) {
-        $fields = $request->validate([
-            'content' => 'required|max:255'
-        ]);
-
-        $comment = $post->comments()->create([
-            'content' => $fields['content'],
-            'user_id' => auth()->id()
-        ]);
-
-        return $comment;
-    }
-
     /**
      * Remove the specified resource from storage.
      */
     public function destroy(Post $post)
     {
-        Gate::authorize('modify', $post);
+        Gate::authorize('delete', $post);
+
         $post->delete();
         return ['message' => "The post ($post->id) has been deleted"];
     }

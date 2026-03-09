@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Post;
 use App\Models\Comment;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Gate;
 
 class CommentController extends Controller
@@ -16,15 +17,21 @@ class CommentController extends Controller
     }
     public function index(Post $post)
     {
+        if ($post->status_id !== 1 && (!auth()->user() || auth()->user()->id !== $post->user_id)) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
         return $post->comments;
     }
 
     public function store(Request $request, Post $post)
     {
+        Gate::authorize('comment', $post);
+
         $fields = $request->validate([
             'content' => 'required|max:255'
         ]);
-
+        
         $comment = $post->comments()->create([
             'content' => $fields['content'],
             'user_id' => $request->user()->id
